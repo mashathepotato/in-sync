@@ -1,10 +1,29 @@
 # In Sync
 
-**Track your cycle, log your meals, and spot patterns in how you feel.**
+**Track your cycle and spot patterns in how you feel.**
 
-In Sync is a solo hackathon project for a native mobile app that builds on an existing cycle tracker.
+In Sync is a solo hackathon project by Masha. The original Cycle & Self tracker recorded period dates and daily wellbeing scores. The hackathon app brings that flow to iPhone with a pink theme, four daily check-in signals, and an energy chart that shows the entries behind each observation.
 
-- **Already in the tracker:** Log period dates and check in on mood, energy, hunger, and more.
-- **Planned for the demo:** See today’s cycle day, check in quickly, and log a meal with editable foods and portions to get nutrition estimates.
-- **Explore your patterns:** Chart estimated nutrient intake alongside energy or hunger by cycle day, using your own entries or clearly labeled sample data.
-- **Show me why:** Tap an observation to see the entries behind it. Each observation describes an association, and its cause remains unknown.
+- See today’s cycle day and rate Mood, Energy, Productivity, and Social.
+- Explore energy by cycle day and tap **Show me why** to see the check-ins behind the comparison.
+- Review cycle history and go back to a past check-in.
+- Start with clearly labeled fictional data. Check-ins stay on the device.
+
+Nutrition is planned for a separate tab.
+
+## Run the iPhone development preview
+
+Use Node.js 24 and the latest [Expo Go for iPhone](https://apps.apple.com/app/expo-go/id982107779).
+
+```sh
+cd mobile
+npm ci
+npx expo login
+npm start
+```
+
+Sign in to the same Expo account in Expo Go. Put the Mac and iPhone on the same Wi-Fi and scan the terminal QR code with the iPhone camera. This loads the React Native app inside Expo Go. A standalone iOS install requires its own signed build.
+
+## Browser design preview
+
+Open `phone-preview/index.html` for the approved design reference. The iPhone implementation is in `mobile/`.

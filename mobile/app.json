@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "In Sync",
+    "slug": "in-sync",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FFF1FC",
+    "ios": {
+      "bundleIdentifier": "com.mashathepotato.insync"
+    },
+    "plugins": [
+      "expo-font",
+      "@react-native-community/datetimepicker"
+    ]
+  }
+}
