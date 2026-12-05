@@ -1,7 +1,8 @@
 export type MetricKey = "mood" | "energy" | "productivity" | "social";
-export type Entry = { entryDate: string; cycleStart: string; cycleDay: number; notes: string } & Partial<Record<MetricKey, number>>;
+export type CustomTracker = { id: string; name: string };
+export type Entry = { entryDate: string; cycleStart: string; cycleDay: number; notes: string; customRatings?: Record<string, number> } & Partial<Record<MetricKey, number>>;
 export type PhaseSettings = { cycleStart: string; winterEnd: number; springEnd: number; summerEnd: number };
-export type TrackerData = { cycles: { startDate: string }[]; entries: Entry[]; phases: PhaseSettings[] };
+export type TrackerData = { cycles: { startDate: string }[]; entries: Entry[]; phases: PhaseSettings[]; customTrackers?: CustomTracker[] };
 
 export const iso = (date: Date) =>
   new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);

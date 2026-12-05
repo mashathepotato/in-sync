@@ -8,7 +8,7 @@ import { DMSans_700Bold } from "@expo-google-fonts/dm-sans/700Bold";
 import { Fraunces_600SemiBold } from "@expo-google-fonts/fraunces/600SemiBold";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { createSample, dayDiff, iso, shiftDate, type Entry, type MetricKey, type TrackerData } from "./cycle";
+import { createSample, dayDiff, iso, shiftDate, type CustomTracker, type Entry, type MetricKey, type TrackerData } from "./cycle";
 
 const colors = { background: "#FFF1FC", paper: "#FFFAFF", line: "#EAD7E6", pink: "#FFBAFF", pale: "#FFE4FB", ink: "#302331", muted: "#6C586C", accent: "#8A3878", deep: "#64235B" };
 const metrics = [
@@ -47,7 +47,10 @@ function Tracker() {
   useEffect(() => {
     let active = true;
     AsyncStorage.getItem(storeKey).then((saved) => {
-      if (active) setData(saved ? JSON.parse(saved) as TrackerData : createSample(today));
+      if (active) {
+        const parsed = saved ? JSON.parse(saved) as TrackerData : createSample(today);
+        setData({ ...parsed, customTrackers: Array.isArray(parsed.customTrackers) ? parsed.customTrackers : [], entries: parsed.entries.map((entry) => ({ ...entry, customRatings: entry.customRatings ?? {} })) });
+      }
     }).catch(() => {
       if (active) {
         setData(createSample(today));
@@ -110,23 +113,28 @@ function Tracker() {
       <View style={styles.banner}><Text style={styles.bannerText}><Text style={styles.bold}>Sample data</Text>  Fictional cycle and check-ins</Text></View>
       {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       <ScrollView key={tab} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-        {tab === "Today" && <Today key={date} date={date} today={today} first={first} cycleStart={cycleStart} cycleDay={cycleDay} entry={data.entries.find((item) => item.entryDate === date)} setDate={setDate} onSave={(entry) => persist({ ...data, entries: [...data.entries.filter((item) => item.entryDate !== date), entry] })} />}
-        {tab === "Patterns" && <Patterns entries={data.entries} current={current} />}
+        {tab === "Today" && <Today key={date} date={date} today={today} first={first} cycleStart={cycleStart} cycleDay={cycleDay} entry={data.entries.find((item) => item.entryDate === date)} trackers={data.customTrackers ?? []} onAddTracker={(tracker) => persist({ ...data, customTrackers: [...(data.customTrackers ?? []), tracker] })} setDate={setDate} onSave={(entry) => persist({ ...data, entries: [...data.entries.filter((item) => item.entryDate !== date), entry] })} />}
+        {tab === "Patterns" && <Patterns entries={data.entries} current={current} trackers={data.customTrackers ?? []} />}
         {tab === "History" && <History data={data} onSelect={(entry) => { setDate(entry.entryDate); setTab("Today"); }} />}
       </ScrollView>
     </>
   );
 }
 
-type TodayProps = { date: string; today: string; first: string; cycleStart: string; cycleDay: number; entry?: Entry; setDate: (date: string) => void; onSave: (entry: Entry) => Promise<boolean> };
+type TodayProps = { date: string; today: string; first: string; cycleStart: string; cycleDay: number; entry?: Entry; trackers: CustomTracker[]; onAddTracker: (tracker: CustomTracker) => Promise<boolean>; setDate: (date: string) => void; onSave: (entry: Entry) => Promise<boolean> };
 
-function Today({ date, today, first, cycleStart, cycleDay, entry, setDate, onSave }: TodayProps) {
+function Today({ date, today, first, cycleStart, cycleDay, entry, trackers, onAddTracker, setDate, onSave }: TodayProps) {
   const [draft, setDraft] = useState<Partial<Record<MetricKey, number>>>(() => Object.fromEntries(metrics.flatMap(({ key }) => entry?.[key] === undefined ? [] : [[key, entry[key]]])));
+  const [customDraft, setCustomDraft] = useState<Record<string, number>>(() => entry?.customRatings ?? {});
+  const [newTracker, setNewTracker] = useState("");
+  const [trackerMessage, setTrackerMessage] = useState("");
+  const [addingTracker, setAddingTracker] = useState(false);
   const [notes, setNotes] = useState(entry?.notes ?? "");
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
-  const rated = Object.keys(draft).length;
+  const rated = Object.keys(draft).length + trackers.filter(({ id }) => customDraft[id] !== undefined).length;
+  const canAddTracker = !!newTracker.trim() && !addingTracker;
   return (
     <>
       <View style={styles.card}>
@@ -151,11 +159,33 @@ function Today({ date, today, first, cycleStart, cycleDay, entry, setDate, onSav
             <View style={styles.between}><Text style={styles.caption}>{low}</Text><Text style={styles.caption}>{high}</Text></View>
           </View>
         ))}
+        {trackers.map(({ id, name }) => <View style={styles.metric} key={id}>
+          <View style={styles.metricHeading}><Text style={styles.metricIcon}>✦</Text><Text style={[styles.bold, styles.metricName]}>{name}</Text></View>
+          <View style={styles.scale}>{ratings.map((rating) => <Pressable key={rating} accessibilityRole="button" accessibilityLabel={`${name} ${rating} out of 5`} accessibilityState={{ selected: customDraft[id] === rating }} onPress={() => { setCustomDraft({ ...customDraft, [id]: rating }); setSaved(false); }} style={[styles.outline, styles.rating, customDraft[id] === rating && styles.selected]}><Text style={styles.bold}>{rating}</Text></Pressable>)}</View>
+          <View style={styles.between}><Text style={styles.caption}>low</Text><Text style={styles.caption}>high</Text></View>
+        </View>)}
+        <View style={styles.trackerAdder}>
+          <Text style={styles.bold}>Your trackers</Text>
+          <Text style={styles.caption}>Add a personal signal and rate it from 1 to 5.</Text>
+          <View style={styles.addTrackerRow}><TextInput accessibilityLabel="New tracker name" editable={!addingTracker} style={[styles.input, styles.trackerInput]} value={newTracker} maxLength={32} placeholder="e.g. Headache" placeholderTextColor={colors.muted} onChangeText={(value) => { setNewTracker(value); setTrackerMessage(""); }} /><Pressable accessibilityRole="button" disabled={!canAddTracker} style={[styles.action, !canAddTracker && styles.disabled]} onPress={async () => {
+            const name = newTracker.trim();
+            if (!canAddTracker) return;
+            const normalizedName = name.toLowerCase();
+            const exists = [...metrics.map((metric) => metric.name), ...trackers.map((tracker) => tracker.name)].some((item) => item.toLowerCase() === normalizedName);
+            if (exists) { setTrackerMessage("Choose a name that is not already in use."); return; }
+            setAddingTracker(true);
+            const added = await onAddTracker({ id: `custom-${normalizedName}`, name });
+            setNewTracker("");
+            if (added) setTrackerMessage("Tracker added.");
+            setAddingTracker(false);
+          }}><Text style={styles.bold}>Add</Text></Pressable></View>
+          {!!trackerMessage && <Text accessibilityRole="alert" style={styles.caption}>{trackerMessage}</Text>}
+        </View>
         <Text style={styles.bold}>A note for future you <Text style={styles.caption}>optional</Text></Text>
         <TextInput accessibilityLabel="Optional check-in note" style={styles.input} value={notes} multiline placeholder="Anything worth remembering about today?" placeholderTextColor={colors.muted} onChangeText={(value) => { setNotes(value); setSaved(false); }} />
-        <View style={[styles.between, styles.saveRow]}><Text style={styles.caption}>{rated}/4 signals rated</Text><Pressable accessibilityRole="button" disabled={!rated || saved || saving} onPress={async () => {
+        <View style={[styles.between, styles.saveRow]}><Text style={styles.caption}>{rated}/{metrics.length + trackers.length} signals rated</Text><Pressable accessibilityRole="button" disabled={!rated || saved || saving} onPress={async () => {
           setSaving(true);
-          setSaved(await onSave({ entryDate: date, cycleStart, cycleDay, notes, ...draft }));
+          setSaved(await onSave({ entryDate: date, cycleStart, cycleDay, notes, ...draft, customRatings: customDraft }));
           setSaving(false);
         }} style={[styles.action, !rated && styles.disabled]}><Text style={styles.bold}>{saving ? "Saving…" : saved ? "Saved" : entry ? "Update this day" : date === today ? "Save today" : "Save this day"}</Text></Pressable></View>
       </View>
@@ -164,13 +194,17 @@ function Today({ date, today, first, cycleStart, cycleDay, entry, setDate, onSav
   );
 }
 
-function Patterns({ entries, current }: { entries: Entry[]; current: string }) {
+function Patterns({ entries, current, trackers }: { entries: Entry[]; current: string; trackers: CustomTracker[] }) {
   const [showEvidence, setShowEvidence] = useState(false);
   const logged = entries.filter((entry): entry is Entry & { energy: number } => entry.cycleStart === current && entry.energy !== undefined).sort((a, b) => a.cycleDay - b.cycleDay);
   const end = logged.at(-1)?.cycleDay ?? 0;
   const early = logged.filter((entry) => entry.cycleDay <= 5);
   const later = logged.filter((entry) => entry.cycleDay > 5);
   const average = (group: typeof logged) => (group.reduce((sum, entry) => sum + entry.energy, 0) / group.length).toFixed(1);
+  const signals = [
+    ...metrics.map(({ key, name }) => ({ id: key, name, rating: (entry: Entry) => entry[key] })),
+    ...trackers.map(({ id, name }) => ({ id, name, rating: (entry: Entry) => entry.customRatings?.[id] })),
+  ];
   return (
     <>
       <Text accessibilityRole="header" style={styles.title}>Patterns</Text>
@@ -201,9 +235,10 @@ function Patterns({ entries, current }: { entries: Entry[]; current: string }) {
         <ScrollView horizontal showsHorizontalScrollIndicator>
           <View>
             <View style={styles.heatRow}><Text style={styles.heatLabel}>Signal</Text>{Array.from({ length: 28 }, (_, index) => <Text key={index} style={[styles.caption, styles.heatCell, styles.center]}>{index + 1}</Text>)}</View>
-            {metrics.map(({ key, name }) => <View key={key} style={styles.heatRow}><Text style={styles.heatLabel}>{name}</Text>{Array.from({ length: 28 }, (_, index) => {
-              const days = entries.filter((entry) => entry.cycleDay === index + 1 && entry[key] !== undefined);
-              const value = days.length ? days.reduce((sum, entry) => sum + entry[key]!, 0) / days.length : 0;
+            {signals.map(({ id, name, rating }) => <View key={id} style={styles.heatRow}><Text numberOfLines={1} style={styles.heatLabel}>{name}</Text>{Array.from({ length: 28 }, (_, index) => {
+              const days = entries.filter((entry) => entry.cycleDay === index + 1);
+              const values = days.map(rating).filter((value) => value !== undefined);
+              const value = values.length ? values.reduce((sum, ratingValue) => sum + ratingValue, 0) / values.length : 0;
               return <View key={index} accessible accessibilityLabel={`${name}, day ${index + 1}: ${value ? value.toFixed(1) : "no rating"}`} style={[styles.heatCell, styles.heatSquare, { opacity: value ? 0.15 + value * 0.17 : 0.07 }]} />;
             })}</View>)}
           </View>
@@ -226,7 +261,7 @@ function History({ data, onSelect }: { data: TrackerData; onSelect: (entry: Entr
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: expanded === startDate }} onPress={() => setExpanded(expanded === startDate ? null : startDate)} style={styles.historyHeading}>
             <Text style={styles.eyebrow}>{startDate === current ? "Current cycle" : "Completed cycle"}</Text><Text style={styles.subtitle}>{showDate(startDate)}</Text><Text style={styles.caption}>{entries.length} check-ins</Text>
           </Pressable>
-          {expanded === startDate && entries.map((entry) => <Pressable key={entry.entryDate} accessibilityRole="button" onPress={() => onSelect(entry)} style={styles.evidence}><Text style={styles.bold}>Day {entry.cycleDay} · {showDate(entry.entryDate)}</Text><View style={styles.historyMetrics}>{metrics.map(({ key, name }) => <Text key={key} style={styles.caption}>{name} {entry[key] ?? "–"}</Text>)}</View></Pressable>)}
+          {expanded === startDate && entries.map((entry) => <Pressable key={entry.entryDate} accessibilityRole="button" onPress={() => onSelect(entry)} style={styles.evidence}><Text style={styles.bold}>Day {entry.cycleDay} · {showDate(entry.entryDate)}</Text><View style={styles.historyMetrics}>{metrics.map(({ key, name }) => <Text key={key} style={styles.caption}>{name} {entry[key] ?? "–"}</Text>)}{(data.customTrackers ?? []).map(({ id, name }) => <Text key={id} style={styles.caption}>{name} {entry.customRatings?.[id] ?? "–"}</Text>)}</View></Pressable>)}
         </View>;
       })}
     </>
@@ -277,6 +312,9 @@ const styles = StyleSheet.create({
   bar: { backgroundColor: colors.pink, width: 11, borderColor: "#D984D1", borderWidth: 1, borderTopLeftRadius: 3, borderTopRightRadius: 3, borderBottomWidth: 0 },
   center: { textAlign: "center" },
   observation: { backgroundColor: colors.background, borderWidth: 1, borderRadius: 13, borderColor: colors.line, padding: 12, gap: 5, marginTop: 6 },
+  trackerAdder: { borderTopWidth: 1, borderColor: colors.line, paddingTop: 11, gap: 6 },
+  addTrackerRow: { flexDirection: "row", gap: 8, alignItems: "center" },
+  trackerInput: { flex: 1, minHeight: 44 },
   textButton: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
   link: { textDecorationLine: "underline", fontFamily: "Bold", fontSize: 15, color: colors.deep },
   evidence: { minHeight: 44, justifyContent: "center", gap: 3, borderTopWidth: 1, borderColor: colors.line, paddingVertical: 8 },
