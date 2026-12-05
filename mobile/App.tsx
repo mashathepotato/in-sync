@@ -10,14 +10,15 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { createSample, dayDiff, iso, shiftDate, type CustomTracker, type Entry, type MetricKey, type TrackerData } from "./cycle";
 
-const colors = { background: "#FFF1FC", paper: "#FFFAFF", line: "#EAD7E6", pink: "#FFBAFF", pale: "#FFE4FB", ink: "#302331", muted: "#6C586C", accent: "#8A3878", deep: "#64235B" };
+import { colors } from "./theme";
+import { Nutrition } from "./Nutrition";
 const metrics = [
   { key: "mood", name: "Mood", icon: "☀", low: "rough", high: "great" },
   { key: "energy", name: "Energy", icon: "↗", low: "empty", high: "charged" },
   { key: "productivity", name: "Productivity", icon: "✓", low: "stuck", high: "flowing" },
   { key: "social", name: "Social", icon: "♡", low: "need space", high: "connected" },
 ] as const;
-const tabs = ["Today", "Patterns", "History"] as const;
+const tabs = ["Today", "Patterns", "History", "Food"] as const;
 type Tab = (typeof tabs)[number];
 const ratings = [1, 2, 3, 4, 5];
 const storeKey = "in-sync-sample-native-v1";
@@ -115,6 +116,7 @@ function Tracker() {
       <ScrollView key={tab} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         {tab === "Today" && <Today key={date} date={date} today={today} first={first} cycleStart={cycleStart} cycleDay={cycleDay} entry={data.entries.find((item) => item.entryDate === date)} trackers={data.customTrackers ?? []} onAddTracker={(tracker) => persist({ ...data, customTrackers: [...(data.customTrackers ?? []), tracker] })} setDate={setDate} onSave={(entry) => persist({ ...data, entries: [...data.entries.filter((item) => item.entryDate !== date), entry] })} />}
         {tab === "Patterns" && <Patterns entries={data.entries} current={current} trackers={data.customTrackers ?? []} />}
+        {tab === "Food" && <Nutrition cycleStarts={data.cycles.map((cycle) => cycle.startDate)} />}
         {tab === "History" && <History data={data} onSelect={(entry) => { setDate(entry.entryDate); setTab("Today"); }} />}
       </ScrollView>
     </>
